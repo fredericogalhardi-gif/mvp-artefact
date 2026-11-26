@@ -13,6 +13,15 @@ import google.generativeai as genai
 from pydub import AudioSegment
 import extra_streamlit_components as stx
 
+def pegar_segredo(nome_chave, padrao=None):
+    valor = os.getenv(nome_chave)
+    if valor:
+        return valor
+    try:
+        return st.secrets.get(nome_chave, padrao)
+    except Exception:
+        return padrao
+        
 # --- 1. CONFIGURAÇÃO C-LEVEL ---
 st.set_page_config(
     page_title="Artefact | CRM & Market Intel",
@@ -72,7 +81,7 @@ def render_login_screen():
     senha_digitada = st.text_input("Senha", type="password", placeholder="Digite a senha da equipe...")
     
     if st.button("Acessar Plataforma", type="primary", use_container_width=True):
-        senha_correta = st.secrets.get("APP_PASSWORD", "appleads123")
+        senha_correta = pegar_segredo("APP_PASSWORD", "appleads123")
         if senha_digitada == senha_correta:
             st.session_state.logged_in = True
             st.session_state.current_user = usuario_selecionado
@@ -99,23 +108,23 @@ if not st.session_state.logged_in:
 # --- 3. CONEXÕES (SUPABASE E GEMINI) ---
 @st.cache_resource
 def get_supabase_client() -> Client:
-    try:
-        url = st.secrets["SUPABASE_URL"]
-        key = st.secrets["SUPABASE_KEY"]
-        return create_client(url, key)
-    except KeyError:
-        st.error("Erro Crítico: Credenciais do Supabase não encontradas nos secrets.")
+    url = pegar_segredo("SUPABASE_URL")
+    key = pegar_segredo("SUPABASE_KEY")
+    if not url or not key:
+        st.error("Erro Crítico: Credenciais do Supabase não encontradas.")
         st.stop()
+    return create_client(url, key)
 
 supabase = get_supabase_client()
 
-try:
-    genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
+gemini_key = pegar_segredo("GEMINI_API_KEY")
+if gemini_key:
+    genai.configure(api_key=gemini_key)
     has_gemini = True
-except KeyError:
+else:
     has_gemini = False
-    st.warning("⚠️ GEMINI_API_KEY não encontrada nos secrets.")
-
+    st.warning("⚠️ GEMINI_API_KEY não encontrada.")
+    
 def flash(message: str, kind: str = "error"):
     st.session_state.setdefault("pending_flashes", []).append((kind, message))
 
